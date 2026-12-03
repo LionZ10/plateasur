@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 const CATEGORIES = [
   "Todas",
+  "G5",
   "Liga Argentina",
   "Ascenso Argentino",
   "Internacional",

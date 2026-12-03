@@ -5,6 +5,7 @@ import PlateaSurLogo from "../ui/plateasurlogo";
 
 const CATEGORIES = [
   "Todas",
+  "G5",
   "Liga Argentina",
   "Ascenso Argentino",
   "Internacional",

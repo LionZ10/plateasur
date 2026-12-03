@@ -5,6 +5,7 @@ import { Upload, Trash2, Edit2, Loader2, X, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
 const CATEGORIES = [
+  'G5',
   'Liga Argentina',
   'Ascenso Argentino',
   'Internacional',
