@@ -141,118 +141,82 @@ const resetForm = () => {
     setGallery((prev) => {
       const copy = [...prev];
       const [selected] = copy.splice(index, 1);
-      copy.unshift(selected);
+      if (selected) copy.unshift(selected);
       return copy;
     });
   };
-  const fileToDataUrl = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const img = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    img.onload = () => {
-      const maxDim = 600;
-      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-      const ctx = canvas.getContext('2d');
-      ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(objectUrl);
-      resolve(canvas.toDataURL('image/jpeg', 0.75));
-    };
-    img.onerror = reject;
-    img.src = objectUrl;
-  });
+  
 
   const handleSubmit = async (e: React.FormEvent) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  if (!title || !price) {
-    toast.error('Completá título y precio');
-    return;
-  }
-
-  if (gallery.length === 0) {
-    toast.error('Cargá al menos 1 foto de la prenda');
-    return;
-  }
-
-  setUploading(true);
-
-  try {
-   const isLocalDev = import.meta.env.DEV;
-    const uploadedUrls: string[] = [];
-
-    for (const item of gallery) {
-      if (item.file) {
-        const url = isLocalDev
-          ? await fileToDataUrl(item.file)
-          : await uploadFileToSupabase(item.file);
-        if (url) uploadedUrls.push(url);
-      } else {
-        uploadedUrls.push(item.url);
-      }
-    }
-
-    if (uploadedUrls.length === 0) {
-      toast.error('No se pudieron procesar las imágenes');
+    if (!title || !price) {
+      toast.error('Completá título y precio');
       return;
     }
 
-    const payload = {
-      title,
-      price: Number(price),
-      category,
-      sizes,
-      tags: selectedTags,
-      image: uploadedUrls[0],
-      secondary_image: uploadedUrls[1] || '',
-      images: uploadedUrls,
-    };
+    if (gallery.length === 0) {
+      toast.error('Cargá al menos 1 foto de la prenda');
+      return;
+    }
 
-    if (editingId) {
-      if (isLocalDev) {
-        const localItems: Product[] = JSON.parse(
-          localStorage.getItem('plateasur_local_products') || '[]'
-        );
-        const updated = localItems.map((p) =>
-          p.id === editingId ? { ...p, ...payload } : p
-        );
-        localStorage.setItem('plateasur_local_products', JSON.stringify(updated));
-        toast.success('Producto actualizado (Modo Local)');
-        await fetchProducts();
-        resetForm();
+    setUploading(true);
+
+    try {
+      const uploadedUrls: string[] = [];
+
+      for (const item of gallery) {
+        if (item.file) {
+          const url = await uploadFileToSupabase(item.file);
+          if (url) uploadedUrls.push(url);
+        } else {
+          uploadedUrls.push(item.url);
+        }
+      }
+
+      if (uploadedUrls.length === 0) {
+        toast.error('No se pudieron subir las imágenes');
         return;
       }
 
-      const { error } = await supabase
-        .from('products')
-        .update(payload)
-        .eq('id', editingId);
+      const payload = {
+        title,
+        price: Number(price),
+        category: category || 'G5',
+        sizes,
+        tags: selectedTags,
+        image: uploadedUrls[0]!,
+        secondary_image: uploadedUrls[1] || '',
+        images: uploadedUrls,
+      };
 
-      if (error) {
-        toast.error(`Error: ${error.message}`);
+      if (editingId) {
+        const { error } = await supabase
+          .from('products')
+          .update(payload)
+          .eq('id', editingId);
+
+        if (error) {
+          toast.error(`Error: ${error.message}`);
+        } else {
+          toast.success('Producto actualizado');
+          await fetchProducts();
+          resetForm();
+        }
       } else {
-        toast.success('Producto actualizado');
-        await fetchProducts();
-        resetForm();
+        const success = await addProduct(payload);
+        if (success) {
+          toast.success('Producto guardado en Supabase');
+          await fetchProducts();
+          resetForm();
+        }
       }
-    } else {
-      const success = await addProduct(payload);
-      if (success) {
-        toast.success(
-          isLocalDev ? 'Guardado en Modo Local' : 'Producto guardado en Supabase'
-        );
-        await fetchProducts();
-        resetForm();
-      }
+    } catch (err: any) {
+      toast.error('Error al guardar el producto');
+    } finally {
+      setUploading(false);
     }
-  } catch (err: any) {
-    toast.error('Error al guardar el producto');
-  } finally {
-    setUploading(false);
-  }
-};
+  };
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground items-start">

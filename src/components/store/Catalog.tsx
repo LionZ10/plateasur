@@ -29,6 +29,10 @@ export function Catalog() {
     return [product.image, product.secondary_image].filter(Boolean) as string[];
   };
   useEffect(() => {
+  fetchProducts();
+}, [fetchProducts]);
+
+  useEffect(() => {
   if (!selectedProductZoom) return;
   const images = getProductImages(selectedProductZoom);
 
