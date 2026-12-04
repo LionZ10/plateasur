@@ -22,6 +22,8 @@ export function Catalog() {
 
  const [selectedProductZoom, setSelectedProductZoom] = useState<any | null>(null);
  const [currentZoomIndex, setCurrentZoomIndex] = useState<number>(0);
+ const [isZoomed, setIsZoomed] = useState(false);
+ const [zoomOrigin, setZoomOrigin] = useState("50% 50%"); 
 
   // Helper para obtener siempre el array completo de fotos del producto
   const getProductImages = (product: Product): string[] => {
@@ -32,7 +34,8 @@ export function Catalog() {
   fetchProducts();
 }, [fetchProducts]);
 
-  useEffect(() => {
+ useEffect(() => {
+  setIsZoomed(false);
   if (!selectedProductZoom) return;
   const images = getProductImages(selectedProductZoom);
 
@@ -363,25 +366,45 @@ export function Catalog() {
 
         {/* Visor Principal con Flechas Fijas en Loop Infinito */}
         <div
-          className="relative w-full aspect-square max-h-[54vh] rounded-2xl overflow-hidden bg-gradient-to-b from-zinc-900/90 to-black flex items-center justify-center border border-white/10 select-none group"
-          onClick={() => {
-            if (totalImages > 1) goNext();
+          className={`relative w-full aspect-square max-h-[54vh] rounded-2xl overflow-hidden bg-gradient-to-b from-zinc-900/90 to-black flex items-center justify-center border border-white/10 select-none ${
+            isZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+          }`}
+          onClick={() => setIsZoomed((prev) => !prev)}
+          onMouseMove={(e) => {
+            if (!isZoomed) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const x = ((e.clientX - rect.left) / rect.width) * 100;
+            const y = ((e.clientY - rect.top) / rect.height) * 100;
+            setZoomOrigin(`${x}% ${y}%`);
           }}
+          onMouseLeave={() => setIsZoomed(false)}
         >
-          {/* Glow ambiental verde sutil detrás de la prenda */}
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.12),transparent_70%)]" />
 
           <img
             src={modalImages[safeIndex]}
             alt={`${selectedProductZoom.title} - foto ${safeIndex + 1}`}
-            className="relative z-10 w-full h-full object-contain p-3 sm:p-5 transition-all duration-300 cursor-pointer"
+            style={{ transformOrigin: zoomOrigin }}
+            className={`relative z-10 w-full h-full object-contain p-3 sm:p-5 transition-transform duration-200 ${
+              isZoomed ? "scale-[2.2]" : "scale-100"
+            }`}
           />
+
+          {/* Indicador discreto de lupa */}
+          {!isZoomed && (
+            <span className="pointer-events-none absolute top-3 right-3 z-20 rounded-full bg-black/70 border border-white/10 px-2.5 py-1 text-[10px] font-semibold text-zinc-300 backdrop-blur-md">
+              Tocá para hacer zoom
+            </span>
+          )}
 
           {/* Flecha Izquierda Fija (Loop Infinito) */}
           {totalImages > 1 && (
             <button
               type="button"
-              onClick={goPrev}
+              onClick={(e) => {
+                setIsZoomed(false);
+                goPrev(e);
+              }}
               aria-label="Foto anterior"
               className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 z-20 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-black/75 hover:bg-emerald-500 text-white hover:text-zinc-950 border border-white/15 hover:border-emerald-300 backdrop-blur-md flex items-center justify-center shadow-lg transition-all active:scale-95"
             >
@@ -393,7 +416,10 @@ export function Catalog() {
           {totalImages > 1 && (
             <button
               type="button"
-              onClick={goNext}
+              onClick={(e) => {
+                setIsZoomed(false);
+                goNext(e);
+              }}
               aria-label="Foto siguiente"
               className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 z-20 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-black/75 hover:bg-emerald-500 text-white hover:text-zinc-950 border border-white/15 hover:border-emerald-300 backdrop-blur-md flex items-center justify-center shadow-lg transition-all active:scale-95"
             >
@@ -401,7 +427,7 @@ export function Catalog() {
             </button>
           )}
 
-          {/* Dots indicadores abajo de la foto */}
+          {/* Dots indicadores */}
           {totalImages > 1 && (
             <div
               onClick={(e) => e.stopPropagation()}
@@ -411,7 +437,10 @@ export function Catalog() {
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => setCurrentZoomIndex(idx)}
+                  onClick={() => {
+                    setIsZoomed(false);
+                    setCurrentZoomIndex(idx);
+                  }}
                   className={`h-1.5 rounded-full transition-all ${
                     idx === safeIndex
                       ? "w-4 bg-emerald-400"
