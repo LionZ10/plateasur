@@ -104,23 +104,51 @@ export function Header() {
       {/* Categorías */}
       <nav className="border-t bg-card/50 px-4 py-2">
         <div className="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto scrollbar-none">
-          {CATEGORIES.map((item) => (
-            <button
-              key={item}
-              onClick={() => {
-                setCategory(item);
-                const el = document.getElementById("catalogo");
-                if (el) el.scrollIntoView({ behavior: "smooth" });
-              }}
-              className={`text-xs font-semibold whitespace-nowrap transition-colors hover:text-primary ${
-                category === item
-                  ? "text-primary font-bold border-b-2 border-primary pb-0.5"
-                  : "text-muted-foreground"
-              }`}
-            >
-              {item}
-            </button>
-          ))}
+         {CATEGORIES.map((item) => {
+  const isG5 = item === 'G5';
+  const isActive = category === item;
+
+ if (isG5) {
+    return (
+      <button
+        key={item}
+        onClick={() => {
+          setCategory(item);
+          const el = document.getElementById("catalogo");
+          if (el) el.scrollIntoView({ behavior: "smooth" });
+        }}
+        className={`relative flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all border ${
+          isActive
+            ? "bg-emerald-500 text-zinc-950 border-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.65)] scale-105"
+            : "bg-emerald-950/90 text-white border-emerald-400/70 shadow-[0_0_14px_rgba(16,185,129,0.3)] hover:border-emerald-300 hover:shadow-[0_0_18px_rgba(16,185,129,0.5)]"
+        }`}
+      >
+        <span>G5</span>
+        <span className="text-[9px] px-1.5 py-0.5 rounded-full font-black tracking-wider bg-amber-400 text-zinc-950 shadow-[0_0_10px_rgba(251,191,36,0.75)]">
+          NUEVO
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <button
+      key={item}
+      onClick={() => {
+        setCategory(item);
+        const el = document.getElementById("catalogo");
+        if (el) el.scrollIntoView({ behavior: "smooth" });
+      }}
+      className={`text-xs font-semibold whitespace-nowrap transition-colors hover:text-primary ${
+        isActive
+          ? "text-primary font-bold border-b-2 border-primary pb-0.5"
+          : "text-muted-foreground"
+      }`}
+    >
+      {item}
+    </button>
+  );
+})}
         </div>
       </nav>
     </header>

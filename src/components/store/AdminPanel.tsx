@@ -29,12 +29,9 @@ export function AdminPanel() {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>(['S', 'M', 'L', 'XL', 'XXL']);
 
-  // Previews e Imágenes
-  const [mainImageFile, setMainImageFile] = useState<File | null>(null);
-  const [mainImagePreview, setMainImagePreview] = useState<string>('');
-  
-  const [secImageFile, setSecImageFile] = useState<File | null>(null);
-  const [secImagePreview, setSecImagePreview] = useState<string>('');
+ // Galería de Imágenes (mezcla URLs ya subidas y archivos nuevos)
+  type GalleryItem = { id: string; url: string; file?: File };
+  const [gallery, setGallery] = useState<GalleryItem[]>([]);  
 
   const [uploading, setUploading] = useState(false);
 
@@ -85,102 +82,177 @@ useEffect(() => {
   };
 
   const handleEditInit = (product: Product) => {
-    setEditingId(product.id);
-    setTitle(product.title);
-    setPrice(product.price.toString());
-    setCategory(product.category || CATEGORIES[0]); // Carga la categoría correcta al editar
-    setSizes(product.sizes || []);
-    setSelectedTags(product.tags || []);
-    setMainImagePreview(product.image);
-    setSecImagePreview(product.secondary_image || '');
-  };
+  setEditingId(product.id);
+  setTitle(product.title);
+  setPrice(product.price.toString());
+  setCategory(product.category || CATEGORIES[0]);
+  setSizes(product.sizes || []);
+  setSelectedTags(product.tags || []);
 
-  const resetForm = () => {
+  const existingUrls =
+    product.images && product.images.length > 0
+      ? product.images
+      : [product.image, product.secondary_image].filter(Boolean) as string[];
+
+  setGallery(
+    existingUrls.map((url, idx) => ({
+      id: `existing-${idx}-${Date.now()}`,
+      url,
+    }))
+  );
+};
+
+const resetForm = () => {
     setEditingId(null);
     setTitle('');
     setPrice('');
     setCategory(CATEGORIES[0]);
-   setSelectedTags([]);
-    setSizes([]);
-    setMainImageFile(null);
-    setMainImagePreview('');
-    setSecImageFile(null);
-    setSecImagePreview('');
+    setSelectedTags([]);
+    setSizes(['S', 'M', 'L', 'XL', 'XXL']);
+    setGallery([]);
   };
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+
+    const remaining = 8 - gallery.length;
+    if (remaining <= 0) {
+      toast.error('Máximo 8 fotos por prenda');
+      return;
+    }
+
+    const newItems: GalleryItem[] = files.slice(0, remaining).map((file) => ({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      url: URL.createObjectURL(file),
+      file,
+    }));
+
+    setGallery((prev) => [...prev, ...newItems]);
+    e.target.value = '';
+  };
+
+  const removeGalleryItem = (id: string) => {
+    setGallery((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const makeMainImage = (index: number) => {
+    if (index === 0) return;
+    setGallery((prev) => {
+      const copy = [...prev];
+      const [selected] = copy.splice(index, 1);
+      copy.unshift(selected);
+      return copy;
+    });
+  };
+  const fileToDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    img.onload = () => {
+      const maxDim = 600;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext('2d');
+      ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(objectUrl);
+      resolve(canvas.toDataURL('image/jpeg', 0.75));
+    };
+    img.onerror = reject;
+    img.src = objectUrl;
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  e.preventDefault();
 
-    if (!title || !price) {
-      toast.error('Completá título y precio');
-      return;
-    }
+  if (!title || !price) {
+    toast.error('Completá título y precio');
+    return;
+  }
 
-    if (!editingId && !mainImageFile) {
-      toast.error('Cargá al menos la foto principal');
-      return;
-    }
+  if (gallery.length === 0) {
+    toast.error('Cargá al menos 1 foto de la prenda');
+    return;
+  }
 
-    setUploading(true);
+  setUploading(true);
 
-    try {
-      let finalMainImage = mainImagePreview;
-      let finalSecImage = secImagePreview;
+  try {
+   const isLocalDev = import.meta.env.DEV;
+    const uploadedUrls: string[] = [];
 
-      if (mainImageFile) {
-        const url = await uploadFileToSupabase(mainImageFile);
-        if (url) finalMainImage = url;
-      }
-
-      if (secImageFile) {
-        const url = await uploadFileToSupabase(secImageFile);
-        if (url) finalSecImage = url;
-      }
-
-      if (editingId) {
-        const { error } = await supabase
-          .from('products')
-          .update({
-            title,
-            price: Number(price),
-            category, // Guarda la categoría elegida
-            sizes,
-            tags: selectedTags,
-            image: finalMainImage,
-            secondary_image: finalSecImage,
-          })
-          .eq('id', editingId);
-
-        if (error) {
-          toast.error(`Error: ${error.message}`);
-        } else {
-          toast.success('Producto actualizado');
-          await fetchProducts();
-          resetForm();
-        }
+    for (const item of gallery) {
+      if (item.file) {
+        const url = isLocalDev
+          ? await fileToDataUrl(item.file)
+          : await uploadFileToSupabase(item.file);
+        if (url) uploadedUrls.push(url);
       } else {
-        const success = await addProduct({
-          title,
-          price: Number(price),
-          category,
-          sizes,
-          tags: selectedTags,
-          image: finalMainImage,
-          secondary_image: finalSecImage,
-        });
-
-        if (success) {
-          toast.success('Producto guardado en Supabase');
-          await fetchProducts();
-          resetForm();
-        }
+        uploadedUrls.push(item.url);
       }
-    } catch (err: any) {
-      toast.error('Error al guardar el producto');
-    } finally {
-      setUploading(false);
     }
-  };
+
+    if (uploadedUrls.length === 0) {
+      toast.error('No se pudieron procesar las imágenes');
+      return;
+    }
+
+    const payload = {
+      title,
+      price: Number(price),
+      category,
+      sizes,
+      tags: selectedTags,
+      image: uploadedUrls[0],
+      secondary_image: uploadedUrls[1] || '',
+      images: uploadedUrls,
+    };
+
+    if (editingId) {
+      if (isLocalDev) {
+        const localItems: Product[] = JSON.parse(
+          localStorage.getItem('plateasur_local_products') || '[]'
+        );
+        const updated = localItems.map((p) =>
+          p.id === editingId ? { ...p, ...payload } : p
+        );
+        localStorage.setItem('plateasur_local_products', JSON.stringify(updated));
+        toast.success('Producto actualizado (Modo Local)');
+        await fetchProducts();
+        resetForm();
+        return;
+      }
+
+      const { error } = await supabase
+        .from('products')
+        .update(payload)
+        .eq('id', editingId);
+
+      if (error) {
+        toast.error(`Error: ${error.message}`);
+      } else {
+        toast.success('Producto actualizado');
+        await fetchProducts();
+        resetForm();
+      }
+    } else {
+      const success = await addProduct(payload);
+      if (success) {
+        toast.success(
+          isLocalDev ? 'Guardado en Modo Local' : 'Producto guardado en Supabase'
+        );
+        await fetchProducts();
+        resetForm();
+      }
+    }
+  } catch (err: any) {
+    toast.error('Error al guardar el producto');
+  } finally {
+    setUploading(false);
+  }
+};
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground items-start">
@@ -229,54 +301,70 @@ useEffect(() => {
             className="w-full bg-secondary/80 border border-border rounded-lg px-3 py-2 text-xs outline-none focus:border-primary"
           />
 
-          {/* Carga de 2 Fotos */}
-          <div className="grid grid-cols-2 gap-2">
-            <label className="border border-dashed border-border hover:border-primary/50 rounded-lg p-2 flex flex-col items-center justify-center cursor-pointer bg-secondary/30 min-h-[75px]">
-              {mainImagePreview ? (
-                <img src={mainImagePreview} alt="Frente" className="w-12 h-12 object-cover rounded" />
-              ) : (
-                <div className="text-center">
-                  <Upload className="h-4 w-4 text-muted-foreground mx-auto mb-1" />
-                  <span className="text-[10px] text-muted-foreground">Foto Frente</span>
-                </div>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    setMainImageFile(f);
-                    setMainImagePreview(URL.createObjectURL(f));
-                  }
-                }}
-              />
-            </label>
+          <div className="space-y-2">
+  <div className="flex items-center justify-between">
+    <label className="text-xs font-semibold">
+      Fotos de la prenda ({gallery.length}/8)
+    </label>
+    {gallery.length > 1 && (
+      <span className="text-[10px] text-muted-foreground">
+        Tocá una foto para ponerla como portada
+      </span>
+    )}
+  </div>
 
-            <label className="border border-dashed border-border hover:border-primary/50 rounded-lg p-2 flex flex-col items-center justify-center cursor-pointer bg-secondary/30 min-h-[75px]">
-              {secImagePreview ? (
-                <img src={secImagePreview} alt="Espalda" className="w-12 h-12 object-cover rounded" />
-              ) : (
-                <div className="text-center">
-                  <Upload className="h-4 w-4 text-muted-foreground mx-auto mb-1" />
-                  <span className="text-[10px] text-muted-foreground">Foto Espalda</span>
-                </div>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    setSecImageFile(f);
-                    setSecImagePreview(URL.createObjectURL(f));
-                  }
-                }}
-              />
-            </label>
-          </div>
+  <label className="flex flex-col items-center justify-center gap-1 border border-dashed border-border hover:border-primary/60 rounded-xl p-4 cursor-pointer bg-secondary/20 transition-colors">
+    <span className="text-xs font-semibold text-primary">
+      + Seleccionar fotos (podés elegir varias juntas)
+    </span>
+    <span className="text-[10px] text-muted-foreground">
+      La primera será la portada en el catálogo
+    </span>
+    <input
+      type="file"
+      accept="image/*"
+      multiple
+      onChange={handleFilesSelected}
+      className="hidden"
+    />
+  </label>
+
+  {gallery.length > 0 && (
+    <div className="grid grid-cols-4 gap-2 pt-1">
+      {gallery.map((item, idx) => (
+        <div
+          key={item.id}
+          onClick={() => makeMainImage(idx)}
+          className={`relative aspect-square rounded-lg overflow-hidden border cursor-pointer group ${
+            idx === 0 ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-border'
+          }`}
+        >
+          <img
+            src={item.url}
+            alt={`Vista ${idx + 1}`}
+            className="w-full h-full object-cover"
+          />
+          {idx === 0 && (
+            <span className="absolute bottom-1 left-1 bg-emerald-500 text-zinc-950 text-[9px] font-black px-1.5 py-0.2 rounded">
+              PORTADA
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              removeGalleryItem(item.id);
+            }}
+            className="absolute top-1 right-1 bg-black/80 text-white hover:bg-red-500 rounded-full p-0.5 transition-colors"
+            title="Quitar foto"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      ))}
+    </div>
+  )}
+</div>
 
           {/* Badges / Etiquetas */}
           <div className="flex gap-1.5 flex-wrap pt-1">

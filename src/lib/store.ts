@@ -8,6 +8,7 @@ export interface Product {
   category: string;
   image: string;
   secondary_image?: string;
+  images?: string[];
   sizes?: string[];
   tags?: string[];
 }
@@ -37,6 +38,20 @@ interface StoreState {
   setCategory: (category: string) => void;
   buildWhatsAppMessage: (data: { customerName: string; deliveryMethod: 'envio' | 'punto'; station?: string }) => string;
 }
+const IS_LOCAL_DEV = import.meta.env.DEV;
+const LOCAL_STORAGE_KEY = 'plateasur_local_products';
+
+const getLocalProducts = (): Product[] => {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || '[]');
+  } catch {
+    return [];
+  }
+};
+
+const saveLocalProducts = (items: Product[]) => {
+  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
+};
 
 export const useStore = create<StoreState>((set, get) => ({
   products: [],
@@ -48,6 +63,12 @@ export const useStore = create<StoreState>((set, get) => ({
 
   fetchProducts: async () => {
     set({ isLoading: true });
+
+    if (IS_LOCAL_DEV) {
+      set({ products: getLocalProducts(), isLoading: false });
+      return;
+    }
+
     const { data, error } = await supabase.from('products').select('*');
     if (error) {
       console.error('Error cargando productos:', error.message);
@@ -58,6 +79,18 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   addProduct: async (newProd) => {
+    if (IS_LOCAL_DEV) {
+      const current = getLocalProducts();
+      const created: Product = {
+        ...newProd,
+        id: `local-${Date.now()}`,
+      };
+      const updated = [created, ...current];
+      saveLocalProducts(updated);
+      set({ products: updated });
+      return true;
+    }
+
     const { error } = await supabase.from('products').insert([newProd]);
     if (error) {
       console.error('Error insertando producto:', error.message);
@@ -68,11 +101,20 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   deleteProduct: async (id) => {
+    if (IS_LOCAL_DEV) {
+      const updated = getLocalProducts().filter((p) => p.id !== id);
+      saveLocalProducts(updated);
+      set({ products: updated });
+      return;
+    }
+
     const { error } = await supabase.from('products').delete().eq('id', id);
     if (!error) {
       await get().fetchProducts();
     }
   },
+
+
 
   addToCart: (product, size) => {
     set((state) => {

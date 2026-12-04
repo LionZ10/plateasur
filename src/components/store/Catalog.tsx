@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useStore } from "@/lib/store";
-import { ShoppingCart, Shirt } from "lucide-react";
+import { useStore, Product } from "@/lib/store";
+import { ShoppingCart, Shirt, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 const CATEGORIES = [
@@ -21,11 +21,30 @@ export function Catalog() {
   const [sortBy, setSortBy] = useState("recomendados");
 
  const [selectedProductZoom, setSelectedProductZoom] = useState<any | null>(null);
- const [currentZoomView, setCurrentZoomView] = useState<'front' | 'back'>('front'); 
+ const [currentZoomIndex, setCurrentZoomIndex] = useState<number>(0);
 
+  // Helper para obtener siempre el array completo de fotos del producto
+  const getProductImages = (product: Product): string[] => {
+    if (product.images && product.images.length > 0) return product.images;
+    return [product.image, product.secondary_image].filter(Boolean) as string[];
+  };
   useEffect(() => {
-    fetchProducts();
-  }, [fetchProducts]);
+  if (!selectedProductZoom) return;
+  const images = getProductImages(selectedProductZoom);
+
+  const handleKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      setSelectedProductZoom(null);
+    } else if (e.key === "ArrowRight" && images.length > 1) {
+      setCurrentZoomIndex((prev) => (prev + 1) % images.length);
+    } else if (e.key === "ArrowLeft" && images.length > 1) {
+      setCurrentZoomIndex((prev) => (prev - 1 + images.length) % images.length);
+    }
+  };
+
+  window.addEventListener("keydown", handleKeyDown);
+  return () => window.removeEventListener("keydown", handleKeyDown);
+}, [selectedProductZoom]);
 
   const filteredProducts = useMemo(() => {
     let list = products.filter((p) => {
@@ -89,19 +108,43 @@ export function Catalog() {
 
       {/* Píldoras de Categorías */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setCategory(cat)}
-            className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 border ${
-              category === cat
-                ? "bg-primary text-primary-foreground border-primary shadow-glow"
-                : "bg-secondary/60 text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
+        {CATEGORIES.map((cat) => {
+          const isG5 = cat === "G5";
+          const isActive = category === cat;
+
+          if (isG5) {
+    return (
+      <button
+        key={cat}
+        onClick={() => setCategory(cat)}
+        className={`relative flex items-center gap-2 px-4 py-1.5 sm:px-4.5 sm:py-2 rounded-full text-xs font-black uppercase tracking-wider whitespace-nowrap transition-all duration-200 border ${
+          isActive
+            ? "bg-emerald-500 text-zinc-950 border-emerald-300 shadow-[0_0_22px_rgba(16,185,129,0.65)] scale-105"
+            : "bg-emerald-950/90 text-white border-emerald-400/70 shadow-[0_0_15px_rgba(16,185,129,0.3)] hover:border-emerald-300 hover:shadow-[0_0_20px_rgba(16,185,129,0.5)]"
+        }`}
+      >
+        <span>G5</span>
+        <span className="text-[9px] px-1.5 py-0.5 rounded-full font-black tracking-wider bg-amber-400 text-zinc-950 shadow-[0_0_10px_rgba(251,191,36,0.75)]">
+          NUEVO
+        </span>
+      </button>
+    );
+  }
+
+          return (
+            <button
+              key={cat}
+              onClick={() => setCategory(cat)}
+              className={`px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs font-bold whitespace-nowrap transition-all duration-200 border ${
+                isActive
+                  ? "bg-primary text-primary-foreground border-primary shadow-glow"
+                  : "bg-secondary/60 text-muted-foreground border-border hover:border-primary/40 hover:text-foreground"
+              }`}
+            >
+              {cat}
+            </button>
+          );
+        })}
       </div>
 
       {/* Grid de Productos */}
@@ -136,11 +179,17 @@ export function Catalog() {
                       className="relative aspect-square overflow-hidden bg-secondary/40 cursor-pointer group"
                       onClick={() => {
                         setSelectedProductZoom(product);
-                        setCurrentZoomView("front");
+                        setCurrentZoomIndex(0);
+                        
                       }}
                     >
                     {/* Badges / Tags */}
                     <div className="absolute top-2 left-2 sm:top-3 sm:left-3 z-10 flex flex-wrap gap-1">
+                      {product.category === "G5" && (
+                        <span className="text-[8px] sm:text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider backdrop-blur-md border bg-emerald-500 text-zinc-950 border-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.5)]">
+                          CALIDAD G5
+                        </span>
+                      )}
                       {product.tags &&
                         product.tags.map((tag: string) => (
                           <span
@@ -250,91 +299,167 @@ export function Catalog() {
         </div>
       )}
      {/* Modal Lightbox con Loop Infinito, Flechas Fijas y Tap Mobile */}
-{selectedProductZoom && (
-  <div
-    className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 animate-in fade-in duration-200"
-    onClick={() => setSelectedProductZoom(null)}
-  >
+{selectedProductZoom && (() => {
+  const modalImages = getProductImages(selectedProductZoom);
+  const totalImages = modalImages.length;
+  const safeIndex = currentZoomIndex < totalImages ? currentZoomIndex : 0;
+
+  const goPrev = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setCurrentZoomIndex((prev) => (prev - 1 + totalImages) % totalImages);
+  };
+
+  const goNext = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    setCurrentZoomIndex((prev) => (prev + 1) % totalImages);
+  };
+
+  return (
     <div
-      className="relative max-w-2xl w-full bg-card border border-primary/30 rounded-3xl p-4 sm:p-6 shadow-[0_0_50px_rgba(16,185,129,0.15)] flex flex-col items-center gap-3"
-      onClick={(e) => e.stopPropagation()}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-md p-3 sm:p-6 animate-in fade-in duration-200"
+      onClick={() => setSelectedProductZoom(null)}
     >
-      {/* Encabezado Modal */}
-      <div className="w-full flex items-center justify-between border-b border-border/60 pb-3">
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-black px-2 py-0.5 rounded bg-primary/20 text-primary border border-primary/40 uppercase tracking-widest">
-            PLATEA SUR
-          </span>
-          <h3 className="text-sm sm:text-base font-bold text-foreground truncate max-w-[180px] sm:max-w-xs">
-            {selectedProductZoom.title}
-          </h3>
-        </div>
-
-        {/* Indicador de Vista */}
-        <div className="flex items-center gap-3">
-          {selectedProductZoom.secondary_image && (
-            <span className="text-[11px] font-bold text-muted-foreground bg-secondary px-2.5 py-1 rounded-full border border-border">
-              {currentZoomView === "front" ? "Frente" : "Espalda"}
-            </span>
-          )}
-          <button
-            onClick={() => setSelectedProductZoom(null)}
-            className="p-1.5 rounded-full bg-secondary hover:bg-destructive/20 hover:text-destructive text-muted-foreground transition-colors"
-            aria-label="Cerrar visor"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-
-      {/* Visor de Imagen con Tap Mobile y Loop Infinito */}
       <div
-        className="relative w-full aspect-square max-h-[60vh] sm:max-h-[65vh] rounded-2xl overflow-hidden bg-secondary/30 flex items-center justify-center border border-border/50 cursor-pointer select-none"
-        onClick={() => {
-          if (selectedProductZoom.secondary_image) {
-            setCurrentZoomView((prev) => (prev === "front" ? "back" : "front"));
-          }
-        }}
+        className="relative max-w-2xl w-full bg-[#090d0b] border border-emerald-500/30 rounded-3xl p-4 sm:p-6 shadow-[0_0_60px_rgba(16,185,129,0.2)] flex flex-col gap-4"
+        onClick={(e) => e.stopPropagation()}
       >
-        <img
-          src={
-            currentZoomView === "back" && selectedProductZoom.secondary_image
-              ? selectedProductZoom.secondary_image
-              : selectedProductZoom.image
-          }
-          alt={selectedProductZoom.title}
-          className="w-full h-full object-contain p-2 transition-all duration-300"
-        />
+        {/* Encabezado Modal */}
+        <div className="w-full flex items-center justify-between border-b border-white/10 pb-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className={`text-[10px] font-black px-2.5 py-0.5 rounded-full uppercase tracking-widest flex-shrink-0 border ${
+                selectedProductZoom.category === "G5"
+                  ? "bg-emerald-500 text-zinc-950 border-emerald-300 shadow-[0_0_12px_rgba(16,185,129,0.45)]"
+                  : "bg-emerald-500/15 text-emerald-400 border-emerald-500/40"
+              }`}
+            >
+              {selectedProductZoom.category === "G5" ? "CALIDAD G5" : selectedProductZoom.category}
+            </span>
+            <h3 className="text-sm sm:text-lg font-extrabold text-white truncate">
+              {selectedProductZoom.title}
+            </h3>
+          </div>
 
-        {/* Flechas de Navegación en Loop (Fijas siempre) */}
-        {selectedProductZoom.secondary_image && (
-          <>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {totalImages > 1 && (
+              <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/30">
+                {safeIndex + 1} / {totalImages}
+              </span>
+            )}
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setCurrentZoomView((prev) => (prev === "front" ? "back" : "front"));
-              }}
-              className="absolute left-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-black/60 text-white hover:bg-primary hover:text-black border border-white/20 transition-all active:scale-95 shadow-lg z-10"
+              type="button"
+              onClick={() => setSelectedProductZoom(null)}
+              className="p-2 rounded-full bg-white/5 hover:bg-red-500/20 hover:text-red-400 text-zinc-400 border border-white/10 transition-all"
+              aria-label="Cerrar visor"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Visor Principal con Flechas Fijas en Loop Infinito */}
+        <div
+          className="relative w-full aspect-square max-h-[54vh] rounded-2xl overflow-hidden bg-gradient-to-b from-zinc-900/90 to-black flex items-center justify-center border border-white/10 select-none group"
+          onClick={() => {
+            if (totalImages > 1) goNext();
+          }}
+        >
+          {/* Glow ambiental verde sutil detrás de la prenda */}
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.12),transparent_70%)]" />
+
+          <img
+            src={modalImages[safeIndex]}
+            alt={`${selectedProductZoom.title} - foto ${safeIndex + 1}`}
+            className="relative z-10 w-full h-full object-contain p-3 sm:p-5 transition-all duration-300 cursor-pointer"
+          />
+
+          {/* Flecha Izquierda Fija (Loop Infinito) */}
+          {totalImages > 1 && (
+            <button
+              type="button"
+              onClick={goPrev}
               aria-label="Foto anterior"
+              className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 z-20 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-black/75 hover:bg-emerald-500 text-white hover:text-zinc-950 border border-white/15 hover:border-emerald-300 backdrop-blur-md flex items-center justify-center shadow-lg transition-all active:scale-95"
             >
-              ❮
+              <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
             </button>
+          )}
+
+          {/* Flecha Derecha Fija (Loop Infinito) */}
+          {totalImages > 1 && (
             <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setCurrentZoomView((prev) => (prev === "front" ? "back" : "front"));
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-black/60 text-white hover:bg-primary hover:text-black border border-white/20 transition-all active:scale-95 shadow-lg z-10"
+              type="button"
+              onClick={goNext}
               aria-label="Foto siguiente"
+              className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 z-20 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-black/75 hover:bg-emerald-500 text-white hover:text-zinc-950 border border-white/15 hover:border-emerald-300 backdrop-blur-md flex items-center justify-center shadow-lg transition-all active:scale-95"
             >
-              ❯
+              <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
             </button>
-          </>
+          )}
+
+          {/* Dots indicadores abajo de la foto */}
+          {totalImages > 1 && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/10"
+            >
+              {modalImages.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setCurrentZoomIndex(idx)}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === safeIndex
+                      ? "w-4 bg-emerald-400"
+                      : "w-1.5 bg-white/30 hover:bg-white/60"
+                  }`}
+                  aria-label={`Ir a foto ${idx + 1}`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Tira de Miniaturas */}
+        {totalImages > 1 && (
+          <div className="w-full flex items-center justify-center gap-2 overflow-x-auto py-1 px-1">
+            {modalImages.map((imgUrl, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setCurrentZoomIndex(idx)}
+                className={`relative h-14 w-14 sm:h-16 sm:w-16 rounded-xl overflow-hidden border-2 flex-shrink-0 transition-all ${
+                  idx === safeIndex
+                    ? "border-emerald-400 scale-105 shadow-[0_0_15px_rgba(16,185,129,0.45)] opacity-100"
+                    : "border-white/10 opacity-50 hover:opacity-90"
+                }`}
+              >
+                <img
+                  src={imgUrl}
+                  alt={`Miniatura ${idx + 1}`}
+                  className="w-full h-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
         )}
+
+        {/* Pie del Modal con Precio y Talles */}
+        <div className="w-full flex items-center justify-between pt-2 border-t border-white/10 text-xs">
+          <div className="flex items-center gap-2 text-zinc-400">
+            <span>Talles:</span>
+            <span className="font-bold text-white">
+              {(selectedProductZoom.sizes || []).join(" · ") || "Consultar"}
+            </span>
+          </div>
+          <span className="text-base sm:text-lg font-black text-emerald-400">
+            ${Number(selectedProductZoom.price).toLocaleString("es-AR")}
+          </span>
+        </div>
       </div>
     </div>
-  </div>
-)}
+  );
+})()}
     </section>
   );
 }
