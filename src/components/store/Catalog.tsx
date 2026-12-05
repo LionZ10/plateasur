@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { useStore, Product } from "@/lib/store";
 import { ShoppingCart, Shirt, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +24,12 @@ export function Catalog() {
  const [currentZoomIndex, setCurrentZoomIndex] = useState<number>(0);
  const [isZoomed, setIsZoomed] = useState(false);
  const [zoomOrigin, setZoomOrigin] = useState("50% 50%"); 
+ const touchDragRef = useRef<{
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+} | null>(null);
 
   // Helper para obtener siempre el array completo de fotos del producto
   const getProductImages = (product: Product): string[] => {
@@ -37,6 +43,11 @@ export function Catalog() {
  useEffect(() => {
   setIsZoomed(false);
   if (!selectedProductZoom) return;
+
+  // Bloquea el scroll del catálogo de fondo mientras el visor está abierto
+  const originalOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+
   const images = getProductImages(selectedProductZoom);
 
   const handleKeyDown = (e: KeyboardEvent) => {
@@ -50,7 +61,10 @@ export function Catalog() {
   };
 
   window.addEventListener("keydown", handleKeyDown);
-  return () => window.removeEventListener("keydown", handleKeyDown);
+  return () => {
+    document.body.style.overflow = originalOverflow;
+    window.removeEventListener("keydown", handleKeyDown);
+  };
 }, [selectedProductZoom]);
 
   const filteredProducts = useMemo(() => {
@@ -138,6 +152,7 @@ export function Catalog() {
     );
   }
 
+
           return (
             <button
               key={cat}
@@ -153,6 +168,23 @@ export function Catalog() {
           );
         })}
       </div>
+      {category === "G5" && (
+  <div className="mb-6 rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-950/90 via-zinc-900/95 to-emerald-950/80 p-4 sm:p-5 shadow-[0_0_25px_rgba(16,185,129,0.15)]">
+    <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+      <div className="inline-flex items-center gap-2 self-start rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-xs font-black uppercase tracking-wider text-amber-300">
+        <span>★ Calidad Superior</span>
+      </div>
+      <div className="space-y-1">
+        <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wide">
+          ¿Qué es la línea G5? La máxima calidad disponible
+        </h3>
+        <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+          Confección premium con telas respirables de alta calidad, escudos bordados o termosellados de precisión, etiquetas oficiales y terminaciones idénticas a las de juego. Ideal si buscás el mejor calce, textura y durabilidad.
+        </p>
+      </div>
+    </div>
+  </div>
+)}
 
       {/* Grid de Productos */}
       {isLoading ? (
@@ -366,92 +398,120 @@ export function Catalog() {
 
         {/* Visor Principal con Flechas Fijas en Loop Infinito */}
         <div
-          className={`relative w-full aspect-square max-h-[54vh] rounded-2xl overflow-hidden bg-gradient-to-b from-zinc-900/90 to-black flex items-center justify-center border border-white/10 select-none ${
-            isZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
-          }`}
-          onClick={() => setIsZoomed((prev) => !prev)}
-          onMouseMove={(e) => {
-            if (!isZoomed) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            const x = ((e.clientX - rect.left) / rect.width) * 100;
-            const y = ((e.clientY - rect.top) / rect.height) * 100;
-            setZoomOrigin(`${x}% ${y}%`);
+  className={`relative w-full aspect-square max-h-[54vh] rounded-2xl overflow-hidden bg-gradient-to-b from-zinc-900/90 to-black flex items-center justify-center border border-white/10 select-none touch-none ${
+    isZoomed ? "cursor-zoom-out" : "cursor-zoom-in"
+  }`}
+  onClick={() => {
+    setZoomOrigin("50% 50%");
+    setIsZoomed((prev) => !prev);
+  }}
+  onMouseMove={(e) => {
+    if (!isZoomed) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, ((e.clientX - rect.left) / rect.width) * 100));
+    const y = Math.min(100, Math.max(0, ((e.clientY - rect.top) / rect.height) * 100));
+    setZoomOrigin(`${x}% ${y}%`);
+  }}
+  onTouchStart={(e) => {
+    if (!isZoomed || e.touches.length !== 1) return;
+    const touch = e.touches[0]!;
+    const [ox = 50, oy = 50] = zoomOrigin
+      .split(" ")
+      .map((v) => parseFloat(v));
+    touchDragRef.current = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      originX: ox,
+      originY: oy,
+    };
+  }}
+  onTouchMove={(e) => {
+    if (!isZoomed || e.touches.length !== 1 || !touchDragRef.current) return;
+    const touch = e.touches[0]!;
+    const rect = e.currentTarget.getBoundingClientRect();
+
+    // Desplazamiento invertido (natural drag de galería móvil)
+    const deltaX = ((touch.clientX - touchDragRef.current.startX) / rect.width) * 100;
+    const deltaY = ((touch.clientY - touchDragRef.current.startY) / rect.height) * 100;
+
+    const x = Math.min(100, Math.max(0, touchDragRef.current.originX - deltaX));
+    const y = Math.min(100, Math.max(0, touchDragRef.current.originY - deltaY));
+    setZoomOrigin(`${x}% ${y}%`);
+  }}
+  onMouseLeave={() => setIsZoomed(false)}
+>
+  <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.12),transparent_70%)]" />
+
+  <img
+    src={modalImages[safeIndex]}
+    alt={`${selectedProductZoom.title} - foto ${safeIndex + 1}`}
+    draggable={false}
+    style={{ transformOrigin: zoomOrigin }}
+    className={`relative z-10 w-full h-full object-contain p-3 sm:p-5 transition-transform duration-150 ease-out ${
+      isZoomed ? "scale-[2.8]" : "scale-100"
+    }`}
+  />
+
+  {/* Indicador discreto de lupa */}
+  <span className="pointer-events-none absolute top-3 right-3 z-20 rounded-full bg-black/75 border border-white/10 px-2.5 py-1 text-[10px] font-semibold text-zinc-300 backdrop-blur-md">
+    {isZoomed ? "Arrastrá para explorar · Tocá para salir" : "Tocá para hacer zoom"}
+  </span>
+
+  {/* Flecha Izquierda Fija (Loop Infinito) */}
+  {totalImages > 1 && (
+    <button
+      type="button"
+      onClick={(e) => {
+        setIsZoomed(false);
+        goPrev(e);
+      }}
+      aria-label="Foto anterior"
+      className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 z-20 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-black/75 hover:bg-emerald-500 text-white hover:text-zinc-950 border border-white/15 hover:border-emerald-300 backdrop-blur-md flex items-center justify-center shadow-lg transition-all active:scale-95"
+    >
+      <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
+    </button>
+  )}
+
+  {/* Flecha Derecha Fija (Loop Infinito) */}
+  {totalImages > 1 && (
+    <button
+      type="button"
+      onClick={(e) => {
+        setIsZoomed(false);
+        goNext(e);
+      }}
+      aria-label="Foto siguiente"
+      className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 z-20 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-black/75 hover:bg-emerald-500 text-white hover:text-zinc-950 border border-white/15 hover:border-emerald-300 backdrop-blur-md flex items-center justify-center shadow-lg transition-all active:scale-95"
+    >
+      <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
+    </button>
+  )}
+
+  {/* Dots indicadores */}
+  {totalImages > 1 && (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/10"
+    >
+      {modalImages.map((_, idx) => (
+        <button
+          key={idx}
+          type="button"
+          onClick={() => {
+            setIsZoomed(false);
+            setCurrentZoomIndex(idx);
           }}
-          onMouseLeave={() => setIsZoomed(false)}
-        >
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.12),transparent_70%)]" />
-
-          <img
-            src={modalImages[safeIndex]}
-            alt={`${selectedProductZoom.title} - foto ${safeIndex + 1}`}
-            style={{ transformOrigin: zoomOrigin }}
-            className={`relative z-10 w-full h-full object-contain p-3 sm:p-5 transition-transform duration-200 ${
-              isZoomed ? "scale-[2.2]" : "scale-100"
-            }`}
-          />
-
-          {/* Indicador discreto de lupa */}
-          {!isZoomed && (
-            <span className="pointer-events-none absolute top-3 right-3 z-20 rounded-full bg-black/70 border border-white/10 px-2.5 py-1 text-[10px] font-semibold text-zinc-300 backdrop-blur-md">
-              Tocá para hacer zoom
-            </span>
-          )}
-
-          {/* Flecha Izquierda Fija (Loop Infinito) */}
-          {totalImages > 1 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                setIsZoomed(false);
-                goPrev(e);
-              }}
-              aria-label="Foto anterior"
-              className="absolute left-2.5 sm:left-3.5 top-1/2 -translate-y-1/2 z-20 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-black/75 hover:bg-emerald-500 text-white hover:text-zinc-950 border border-white/15 hover:border-emerald-300 backdrop-blur-md flex items-center justify-center shadow-lg transition-all active:scale-95"
-            >
-              <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
-            </button>
-          )}
-
-          {/* Flecha Derecha Fija (Loop Infinito) */}
-          {totalImages > 1 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                setIsZoomed(false);
-                goNext(e);
-              }}
-              aria-label="Foto siguiente"
-              className="absolute right-2.5 sm:right-3.5 top-1/2 -translate-y-1/2 z-20 h-9 w-9 sm:h-11 sm:w-11 rounded-full bg-black/75 hover:bg-emerald-500 text-white hover:text-zinc-950 border border-white/15 hover:border-emerald-300 backdrop-blur-md flex items-center justify-center shadow-lg transition-all active:scale-95"
-            >
-              <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
-            </button>
-          )}
-
-          {/* Dots indicadores */}
-          {totalImages > 1 && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 bg-black/70 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/10"
-            >
-              {modalImages.map((_, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    setIsZoomed(false);
-                    setCurrentZoomIndex(idx);
-                  }}
-                  className={`h-1.5 rounded-full transition-all ${
-                    idx === safeIndex
-                      ? "w-4 bg-emerald-400"
-                      : "w-1.5 bg-white/30 hover:bg-white/60"
-                  }`}
-                  aria-label={`Ir a foto ${idx + 1}`}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+          className={`h-1.5 rounded-full transition-all ${
+            idx === safeIndex
+              ? "w-4 bg-emerald-400"
+              : "w-1.5 bg-white/30 hover:bg-white/60"
+          }`}
+          aria-label={`Ir a foto ${idx + 1}`}
+        />
+      ))}
+    </div>
+  )}
+</div>
 
         {/* Tira de Miniaturas */}
         {totalImages > 1 && (

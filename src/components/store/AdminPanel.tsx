@@ -44,7 +44,27 @@ useEffect(() => {
     setSizes(['S', 'M', 'L', 'XL', 'XXL']);
   }
 }, [category]);
+const [adminSearch, setAdminSearch] = useState("");
+  const [adminCategoryFilter, setAdminCategoryFilter] = useState("Todas");
+  const [adminSort, setAdminSort] = useState<"recent" | "az" | "price_asc" | "price_desc">("recent");
 
+  const filteredAdminProducts = products
+    .filter((p) => {
+      const matchesCategory =
+        adminCategoryFilter === "Todas" || p.category === adminCategoryFilter;
+      const query = adminSearch.trim().toLowerCase();
+      const matchesSearch =
+        !query ||
+        p.title.toLowerCase().includes(query) ||
+        (p.category && p.category.toLowerCase().includes(query));
+      return matchesCategory && matchesSearch;
+    })
+    .sort((a, b) => {
+      if (adminSort === "az") return a.title.localeCompare(b.title);
+      if (adminSort === "price_asc") return a.price - b.price;
+      if (adminSort === "price_desc") return b.price - a.price;
+      return 0;
+    });
 
   const currentAvailableSizes = category === 'Niños' ? TALLES_KIDS : TALLES_ADULTOS;
 
@@ -99,8 +119,12 @@ useEffect(() => {
       id: `existing-${idx}-${Date.now()}`,
       url,
     }))
-  );
-};
+  ); 
+  // Sube suavemente al formulario de edición
+    const modalContainer = document.querySelector(".overflow-y-auto");
+    modalContainer?.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
 
 const resetForm = () => {
     setEditingId(null);
@@ -387,13 +411,85 @@ const resetForm = () => {
       </div>
 
       {/* Columna Derecha: Lista de Productos */}
-      <div className="bg-card border border-border p-4 rounded-xl space-y-3">
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
         <h3 className="font-bold text-sm border-b border-border/50 pb-2">
-          Productos ({products.length})
+          Productos ({filteredAdminProducts.length} de {products.length})
         </h3>
 
+        {/* Buscador y filtro rápido */}
+        <div className="space-y-2">
+          <div className="flex gap-1.5">
+            <div className="relative flex-1">
+              <input
+                type="text"
+                value={adminSearch}
+                onChange={(e) => setAdminSearch(e.target.value)}
+                placeholder="Buscar camiseta (ej: Boca, River, G5...)"
+                className="w-full bg-secondary border border-border rounded-lg pl-2.5 pr-7 py-1.5 text-xs outline-none focus:border-primary"
+              />
+              {adminSearch && (
+                <button
+                  type="button"
+                  onClick={() => setAdminSearch("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground text-[10px] font-bold"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            <select
+              value={adminSort}
+              onChange={(e) => setAdminSort(e.target.value as typeof adminSort)}
+              className="bg-secondary border border-border rounded-lg px-2 py-1.5 text-[11px] font-semibold outline-none focus:border-primary"
+            >
+              <option value="recent">Recientes</option>
+              <option value="az">A - Z</option>
+              <option value="price_asc">$ Menor</option>
+              <option value="price_desc">$ Mayor</option>
+            </select>
+          </div>
+
+          <div
+            onWheel={(e) => {
+              if (e.deltaY !== 0) {
+                e.currentTarget.scrollLeft += e.deltaY;
+              }
+            }}
+            className="flex items-center gap-1.5 overflow-x-auto overscroll-contain pb-2 dark-scrollbar"
+          >
+            {["Todas", ...CATEGORIES].map((cat) => {
+              const count =
+                cat === "Todas"
+                  ? products.length
+                  : products.filter((p) => p.category === cat).length;
+              const active = adminCategoryFilter === cat;
+
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setAdminCategoryFilter(cat)}
+                  className={`px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap transition-colors border ${
+                    active
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-secondary/60 text-muted-foreground border-border hover:text-foreground"
+                  }`}
+                >
+                  {cat} ({count})
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-          {products.map((p) => (
+          {filteredAdminProducts.length === 0 ? (
+            <p className="text-center py-6 text-xs text-muted-foreground">
+              No hay camisetas con ese filtro.
+            </p>
+          ) : (
+            filteredAdminProducts.map((p) => (
             <div
               key={p.id}
               className="flex items-center justify-between bg-secondary/30 border border-border p-2 rounded-lg hover:border-border/80 transition-colors"
@@ -437,7 +533,7 @@ const resetForm = () => {
                 </button>
               </div>
             </div>
-          ))}
+          )))}
         </div>
       </div>
     </div>

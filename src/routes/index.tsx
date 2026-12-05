@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Toaster } from "sonner";
 import { Package, Truck, MapPin, MessageCircle, Instagram, ShieldCheck, X, ChevronDown } from "lucide-react";
 import hero from "@/assets/hero.jpg";
@@ -7,6 +7,7 @@ import { AnnouncementBar, Header, Logo } from "@/components/store/Header";
 import Catalog from "@/components/store/Catalog";
 import CartDrawer from "@/components/store/CartDrawer";
 import AdminPanel from "@/components/store/AdminPanel";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -68,19 +69,58 @@ function Index() {
   const [guide, setGuide] = useState(false);
   const [admin, setAdmin] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loadingAuth, setLoadingAuth] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const handleLogin = (e: React.FormEvent) => {
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setAuthenticated(!!session);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setAuthenticated(!!session);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+  useEffect(() => {
+    if (!admin) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [admin]);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const correctPassword = import.meta.env.VITE_STAFF_PASSWORD || "1234";
-    if (password === correctPassword) {
-      setAuthenticated(true);
-      setErrorMsg("");
-      setPassword("");
-    } else {
-      setErrorMsg("Contraseña incorrecta");
+    setLoadingAuth(true);
+    setErrorMsg("");
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+
+    setLoadingAuth(false);
+
+    if (error) {
+      setErrorMsg("Email o contraseña incorrectos");
+      return;
     }
+
+    setErrorMsg("");
+    setPassword("");
+  };
+
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    setAuthenticated(false);
+    setAdmin(false);
   };
 
   const handleCloseAdmin = () => {
@@ -88,7 +128,6 @@ function Index() {
     setPassword("");
     setErrorMsg("");
   };
-
   return (
     <> 
       <AnnouncementBar />
@@ -189,26 +228,57 @@ function Index() {
                 <ShieldCheck className="h-5 w-5" />
                 <span>ACCESO STAFF</span>
               </div>
-              <button onClick={handleCloseAdmin} className="p-1.5 rounded-lg bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground transition-colors">
-                <X className="h-5 w-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                {authenticated && (
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-bold uppercase tracking-wider transition-colors"
+                  >
+                    Cerrar sesión
+                  </button>
+                )}
+                <button
+                  onClick={handleCloseAdmin}
+                  className="p-1.5 rounded-lg bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
             </div>
 
             {!authenticated ? (
               <form onSubmit={handleLogin} className="space-y-4 max-w-sm mx-auto py-6">
-                <div>
+                <div className="space-y-3">
+                  <input
+                    type="email"
+                    required
+                    placeholder="Email de staff..."
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary text-center font-semibold"
+                    autoFocus
+                  />
                   <input
                     type="password"
-                    placeholder="Ingresá Clave..."
+                    required
+                    placeholder="Contraseña..."
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="w-full bg-secondary border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-primary text-center font-bold tracking-widest"
-                    autoFocus
                   />
-                  {errorMsg && <p className="text-red-500 text-xs text-center mt-2 font-semibold">{errorMsg}</p>}
+                  {errorMsg && (
+                    <p className="text-red-500 text-xs text-center mt-2 font-semibold">
+                      {errorMsg}
+                    </p>
+                  )}
                 </div>
-                <button type="submit" className="w-full bg-primary text-primary-foreground py-3 rounded-xl font-extrabold hover:opacity-90 transition-opacity uppercase text-sm tracking-wider">
-                  Ingresar
+                <button
+                  type="submit"
+                  disabled={loadingAuth}
+                  className="w-full bg-primary text-primary-foreground py-3 rounded-xl font-extrabold hover:opacity-90 transition-opacity uppercase text-sm tracking-wider disabled:opacity-50"
+                >
+                  {loadingAuth ? "Verificando..." : "Ingresar"}
                 </button>
               </form>
             ) : (
@@ -222,7 +292,7 @@ function Index() {
     <p>© {new Date().getFullYear()} Platea Sur. Todos los derechos reservados.</p>
     <p className="flex items-center gap-1.5 flex-wrap justify-center">
       <span>Desarrollado por</span>
-      <span className="font-bold text-primary">Nexo Studio</span>
+      <span className="font-bold text-primary">Nexo Estudio</span>
       <span>—</span>
       <a
         href="mailto:dev.nexostudio@gmail.com"

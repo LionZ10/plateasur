@@ -103,7 +103,7 @@ export function Header() {
 
       {/* Categorías */}
       <nav className="border-t bg-card/50 px-4 py-2">
-        <div className="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto scrollbar-none">
+        <div className="mx-auto flex max-w-7xl items-center gap-6 overflow-x-auto overflow-y-hidden no-scrollbar py-1">
          {CATEGORIES.map((item) => {
   const isG5 = item === 'G5';
   const isActive = category === item;
