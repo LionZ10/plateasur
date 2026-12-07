@@ -24,9 +24,10 @@ export function Logo() {
 }
 
 export function AnnouncementBar() {
-  const text = " Envíos a todo el país a domicilio |  Puntos de encuentro en Zona Sur | ";
+  const text =
+    " 🔥 PROMO CAMISETAS G5: 1 x $45.000 | LLEVANDO 2 x $80.000  •  Envíos a todo el país  •  Puntos de encuentro en Zona Sur  • ";
   return (
-    <div className="overflow-hidden border-b bg-turf py-1.5 text-xs font-semibold">
+    <div className="overflow-hidden border-b border-emerald-500/30 bg-emerald-950 text-emerald-100 py-1.5 text-xs font-bold tracking-wide">
       <div className="flex w-max animate-marquee whitespace-pre">
         <span>{text.repeat(4)}</span>
       </div>

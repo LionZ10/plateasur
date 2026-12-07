@@ -8,6 +8,7 @@ import Catalog from "@/components/store/Catalog";
 import CartDrawer from "@/components/store/CartDrawer";
 import AdminPanel from "@/components/store/AdminPanel";
 import { supabase } from "@/lib/supabase";
+import { PromoG5Modal } from "@/components/store/PromoG5Modal";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -132,6 +133,7 @@ function Index() {
     <> 
       <AnnouncementBar />
       <Header />
+      < PromoG5Modal />
       <main>
         <section className="relative overflow-hidden">
           <img src={hero} alt="" width={1600} height={912} className="absolute inset-0 h-full w-full object-cover opacity-50" />

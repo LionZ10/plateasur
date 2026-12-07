@@ -41,10 +41,19 @@ export function CartDrawer() {
   // Campo Punto de Encuentro
   const [station, setStation] = useState(STATIONS[0]);
 
-  const total = cart.reduce((acc, item) => {
+  // Cálculo de subtotal y descuento automático Promo 2x $80.000 en categoría G5
+  const subtotalRaw = cart.reduce((acc, item) => {
     const price = Number(item.product?.price || 0);
     return acc + (isNaN(price) ? 0 : price) * item.quantity;
   }, 0);
+
+  const g5Count = cart.reduce((acc, item) => {
+    return item.product?.category === "G5" ? acc + item.quantity : acc;
+  }, 0);
+
+  const g5Pairs = Math.floor(g5Count / 2);
+  const g5Discount = g5Pairs * 10000;
+  const total = subtotalRaw - g5Discount;
 
   const handleSendWhatsApp = () => {
     if (cart.length === 0) {
@@ -61,7 +70,6 @@ export function CartDrawer() {
       return;
     }
 
-    // Construcción del mensaje pasando los datos del formulario
     let deliveryDetails = "";
     if (deliveryMethod === "envio") {
       deliveryDetails = `Envío a domicilio\n• Dirección: ${address}\n• Localidad: ${locality}${zipCode ? `\n• C.P.: ${zipCode}` : ""}`;
@@ -76,8 +84,13 @@ export function CartDrawer() {
 
     cart.forEach((item) => {
       const subtotal = item.product.price * item.quantity;
-      message += `• ${item.product.title} (Talle: ${item.size}) x${item.quantity} - $${subtotal.toLocaleString("es-AR")}\n`;
+      const isG5Tag = item.product.category === "G5" ? " [G5]" : "";
+      message += `• ${item.product.title}${isG5Tag} (Talle: ${item.size}) x${item.quantity} - $${subtotal.toLocaleString("es-AR")}\n`;
     });
+
+    if (g5Discount > 0) {
+      message += `\n*Promo Combo G5 (${g5Pairs * 2} camisetas):* -$${g5Discount.toLocaleString("es-AR")}\n`;
+    }
 
     message += `\n*TOTAL: $${total.toLocaleString("es-AR")}*`;
 
@@ -252,6 +265,20 @@ export function CartDrawer() {
                   <option key={st} value={st}>{st}</option>
                 ))}
               </select>
+            </div>
+          )}
+          
+          {/* Cartel dinámico Promo G5 */}
+          {g5Count % 2 === 1 && (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/60 px-3 py-2 text-[11px] font-bold text-emerald-300">
+              🔥 Tenés {g5Count === 1 ? "1 camiseta G5" : `${g5Count} camisetas G5`}. ¡Agregá 1 más y llevás el par a $80.000!
+            </div>
+          )}
+
+          {g5Discount > 0 && (
+            <div className="flex justify-between items-center text-xs font-bold text-emerald-400 pt-1">
+              <span>Promo 2x G5 aplicada ({g5Pairs} {g5Pairs === 1 ? "par" : "pares"})</span>
+              <span>-${g5Discount.toLocaleString("es-AR")}</span>
             </div>
           )}
 

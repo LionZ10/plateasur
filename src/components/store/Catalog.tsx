@@ -169,22 +169,29 @@ export function Catalog() {
         })}
       </div>
       {category === "G5" && (
-  <div className="mb-6 rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-950/90 via-zinc-900/95 to-emerald-950/80 p-4 sm:p-5 shadow-[0_0_25px_rgba(16,185,129,0.15)]">
-    <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
-      <div className="inline-flex items-center gap-2 self-start rounded-full border border-amber-400/50 bg-amber-400/15 px-3 py-1 text-xs font-black uppercase tracking-wider text-amber-300">
-        <span>★ Calidad Superior</span>
-      </div>
-      <div className="space-y-1">
-        <h3 className="text-sm sm:text-base font-extrabold text-white tracking-wide">
-          ¿Qué es la línea G5? La máxima calidad disponible
-        </h3>
-        <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-          Confección premium con telas respirables de alta calidad, escudos bordados o termosellados de precisión, etiquetas oficiales y terminaciones idénticas a las de juego. Ideal si buscás el mejor calce, textura y durabilidad.
-        </p>
-      </div>
-    </div>
-  </div>
-)}
+          <div className="mb-6 flex flex-col sm:flex-row items-center sm:items-start gap-4 rounded-2xl border border-emerald-400/40 bg-gradient-to-r from-emerald-950/90 via-zinc-900/95 to-emerald-950/80 p-4 sm:p-5 shadow-[0_0_25px_rgba(16,185,129,0.15)]">
+            {/* Columna izquierda de badges apilados y centrados */}
+            <div className="flex flex-wrap sm:flex-col items-center justify-center gap-2 shrink-0">
+              <span className="inline-flex items-center justify-center rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-amber-300 whitespace-nowrap">
+                ★ Calidad Superior
+              </span>
+              <span className="inline-flex items-center justify-center rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-300 whitespace-nowrap">
+                🔥 1 x $45.000 • 2 x $80.000
+              </span>
+            </div>
+
+            {/* Texto explicativo */}
+            <div className="text-center sm:text-left">
+              <h4 className="text-sm font-black text-white mb-1">
+                ¿Qué es la línea G5? La máxima calidad disponible
+              </h4>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Confección premium con telas respirables de alta calidad, escudos bordados o termosellados de precisión, etiquetas oficiales y terminaciones idénticas a las de juego. Ideal si buscás el mejor calce, textura y durabilidad.
+              </p>
+            </div>
+          </div>
+        )}
+
 
       {/* Grid de Productos */}
       {isLoading ? (
@@ -275,9 +282,16 @@ export function Catalog() {
                     <h3 className="font-bold text-xs sm:text-base leading-tight truncate">
                       {product.title}
                     </h3>
+                   <div className="flex flex-wrap items-center gap-1.5">
                     <p className="text-base sm:text-xl font-extrabold text-foreground">
                       ${product.price.toLocaleString("es-AR")}
                     </p>
+                    {product.category === "G5" && (
+                      <span className="text-[10px] sm:text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/40">
+                        2 x $80.000
+                      </span>
+                    )}
+                  </div>
 
                     {/* Seleccionar Talle */}
                     <div className="pt-1 sm:pt-2">
@@ -545,9 +559,16 @@ export function Catalog() {
               {(selectedProductZoom.sizes || []).join(" · ") || "Consultar"}
             </span>
           </div>
-          <span className="text-base sm:text-lg font-black text-emerald-400">
-            ${Number(selectedProductZoom.price).toLocaleString("es-AR")}
-          </span>
+         <div className="flex items-center gap-2">
+            {selectedProductZoom.category === "G5" && (
+              <span className="text-[11px] sm:text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
+                PROMO 2 x $80.000
+              </span>
+            )}
+            <span className="text-base sm:text-lg font-black text-emerald-400">
+              ${Number(selectedProductZoom.price).toLocaleString("es-AR")}
+            </span>
+          </div>
         </div>
       </div>
     </div>
